@@ -1,9 +1,21 @@
 import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import { test } from "node:test";
-import { extractPdf } from "../worker/pdf.js";
+import { bytesFrom } from "../worker/http.js";
+import { extractPdf, MAX_PDF_BYTES } from "../worker/pdf.js";
 import { normalize, parseDate, parseMoney, validate } from "../worker/po.js";
 import { makePdf } from "./pdf-fixture.js";
+
+test("limits both declared and streamed PDF upload sizes", async () => {
+  const url = "https://desk.test/api/orders";
+  const requests = [
+    new Request(url, { method: "POST", headers: { "Content-Length": String(MAX_PDF_BYTES + 1) }, body: "%PDF-" }),
+    new Request(url, { method: "POST", body: new Uint8Array(MAX_PDF_BYTES + 1) }),
+  ];
+  for (const request of requests) {
+    await assert.rejects(bytesFrom(request, MAX_PDF_BYTES, "Choose a smaller PDF."), { status: 413 });
+  }
+});
 
 test("parses rupee formats exactly and rejects invalid quantities, money and dates", () => {
   for (const value of ["₹1,24,500.00", "Rs. 124500", "INR 1,24,500", "124,500"]) {

@@ -11,7 +11,7 @@
 | approver1 | Approver |
 | lead1 | Creator and Approver |
 
-Live demo passwords are shared with the submission. For local development, setup generates four disposable passwords in the ignored `.dev.vars.logins` file. Runtime secrets are the bcrypt hashes named in `.env.example`.
+Live demo passwords are shared with the submission. For local development, setup generates four disposable passwords in the ignored `.dev.vars.logins` file. Runtime secrets are listed in `.env.example`. Set a fresh `SESSION_GENERATION` value when rotating passwords to invalidate existing cookies.
 
 ## What works
 

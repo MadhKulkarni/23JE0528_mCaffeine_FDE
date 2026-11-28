@@ -21,6 +21,10 @@ async function digest(value) {
   return Array.from(new Uint8Array(bytes), byte => byte.toString(16).padStart(2, "0")).join("");
 }
 
+function sessionHash(env, token) {
+  return digest(env.SESSION_GENERATION ? env.SESSION_GENERATION + ":" + token : token);
+}
+
 function cookie(request, value, maxAge) {
   const secure = new URL(request.url).protocol === "https:" ? "; Secure" : "";
   return COOKIE_NAME + "=" + value + "; Path=/; HttpOnly; SameSite=Lax; Max-Age=" + maxAge + secure;
@@ -59,9 +63,9 @@ export async function signin(request, env) {
   const value = crypto.randomUUID() + "-" + crypto.randomUUID();
   const previous = sessionToken(request);
   const insert = env.DB.prepare("INSERT INTO sessions(token_hash, username, expires_at) VALUES (?, ?, ?)")
-    .bind(await digest(value), user.username, now + DURATION);
+    .bind(await sessionHash(env, value), user.username, now + DURATION);
   if (previous) {
-    await env.DB.batch([env.DB.prepare("DELETE FROM sessions WHERE token_hash = ?").bind(await digest(previous)), insert]);
+    await env.DB.batch([env.DB.prepare("DELETE FROM sessions WHERE token_hash = ?").bind(await sessionHash(env, previous)), insert]);
   } else {
     await insert.run();
   }
@@ -71,7 +75,7 @@ export async function signin(request, env) {
 export async function authenticate(request, env) {
   const token = sessionToken(request);
   if (!token) throw new HttpError(401, "Sign in to continue.");
-  const hash = await digest(token);
+  const hash = await sessionHash(env, token);
   const session = await env.DB.prepare("SELECT username FROM sessions WHERE token_hash = ? AND expires_at > ?")
     .bind(hash, secondsNow()).first();
   const user = session && USERS.get(session.username);

@@ -12,7 +12,10 @@ test("the Worker guards workflow endpoints, keeps originals private and records 
   const hash = hashSync(password, 4);
   const mf = new Miniflare(convertV4MiniflareOptions({
     modules: true, scriptPath: "dist/server/index.js", compatibilityDate: "2026-04-01",
-    bindings: Object.fromEntries(usernameList.map(username => [username.toUpperCase() + "_PASSWORD_HASH", hash])),
+    bindings: {
+      ...Object.fromEntries(usernameList.map(username => [username.toUpperCase() + "_PASSWORD_HASH", hash])),
+      SESSION_GENERATION: crypto.randomUUID(),
+    },
     d1Databases: ["DB"], r2Buckets: ["BUCKET"],
   }));
   t.after(() => mf.dispose());
@@ -61,6 +64,11 @@ test("the Worker guards workflow endpoints, keeps originals private and records 
 
   await expect("/health", 200);
   await expect("/api/orders", 401);
+  const previousToken = crypto.randomUUID() + "-" + crypto.randomUUID();
+  const previousHash = Buffer.from(await crypto.subtle.digest("SHA-256", Buffer.from(previousToken))).toString("hex");
+  await database.prepare("INSERT INTO sessions(token_hash, username, expires_at) VALUES (?, ?, ?)")
+    .bind(previousHash, "creator1", Math.floor(Date.now() / 1000) + 3600).run();
+  await expect("/api/me", 401, { cookie: "pep_po_session=" + previousToken });
   await expect("/api/sign-in", 401, { method: "POST", data: { username: "creator1", password: "incorrect" } });
   const [one, two, finance, lead] = await Promise.all(usernameList.map(signIn));
 
@@ -121,7 +129,6 @@ test("the Worker guards workflow endpoints, keeps originals private and records 
   await expect(id(manual), 409, save(two, manual, override));
   await expect(id(manual) + "/submit", 200, transition(two, manual, { fields: { ...override, po_number: "MANUAL-1" } }));
   await expect("/api/orders", 422, upload(two, new Uint8Array([1, 2, 3])));
-  await expect("/api/orders", 413, upload(two, new Uint8Array(5 * 1024 * 1024 + 1)));
   await expect("/api/sign-out", 200, { method: "POST", cookie: one });
   await expect("/api/me", 401, { cookie: one });
 });
