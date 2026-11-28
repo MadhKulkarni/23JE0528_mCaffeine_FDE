@@ -11,7 +11,7 @@ await build({
   target: "es2022",
   bundle: true,
   minify: true,
-  loader: { ".html": "text", ".css": "text" },
+  loader: { ".html": "text", ".css": "text", ".pdf": "binary" },
   plugins: [{
     name: "browser-script",
     setup(build) {

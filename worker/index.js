@@ -1,6 +1,7 @@
 import html from "../ui/index.html";
 import style from "../ui/style.css";
 import script from "../ui/app.js";
+import submissionPdf from "../23JE0528_PEP_Brands_Submission.pdf";
 import { account, authenticate, signin, signout } from "./auth.js";
 import { assertSameOrigin, HttpError, json, logError } from "./http.js";
 import { decideOrder, editOrder, getOrder, listOrders, originalPdf, uploadOrder } from "./orders.js";
@@ -28,6 +29,13 @@ async function route(request, env, requestId) {
   const { pathname, searchParams } = new URL(request.url);
   const method = request.method;
   if (method === "GET" && pathname === "/health") return health(env, requestId);
+  if ((method === "GET" || method === "HEAD") && pathname === "/submission.pdf") {
+    return new Response(method === "HEAD" ? null : submissionPdf, { headers: {
+      "Content-Type": "application/pdf",
+      "Content-Disposition": 'attachment; filename="23JE0528_PEP_Brands_Submission.pdf"',
+      "Cache-Control": "no-cache",
+    } });
+  }
   if ((method === "GET" || method === "HEAD") && assets.has(pathname)) {
     const [body, contentType] = assets.get(pathname);
     return new Response(method === "HEAD" ? null : body, { headers: {
