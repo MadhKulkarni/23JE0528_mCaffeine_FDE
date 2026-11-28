@@ -1,9 +1,12 @@
 // Minimal ASCII digital PDF with selectable text, generated independently of the parser.
-export function makePdf(number = "ALT-4382", { total = "1,200.00", readable = true } = {}) {
-  const text = readable ? [
+export function makePdf(number = "ALT-4382", { total = "1,200.00", readable = true, header } = {}) {
+  const headerLines = header ?? [
     [60, 740, "Order No. : " + number],
     [60, 715, "Order Date : 03/08/2026"],
     [60, 690, "Supplier : Kaveri Packaging LLP"],
+  ];
+  const text = readable ? [
+    ...headerLines,
     [60, 620, "SKU"], [142, 620, "Description"], [340, 620, "Quantity"], [400, 620, "Unit price"], [500, 620, "Amount"],
     [60, 595, "PK-022"], [142, 595, "Amber glass jar"], [340, 595, "12"], [400, 595, "Rs. 100"], [500, 595, "Rs. 1,200.00"],
     [142, 579, "with custom label"],

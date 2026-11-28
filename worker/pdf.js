@@ -3,8 +3,12 @@ import { MAX_LINES, parseDate, parseMoney } from "./po.js";
 
 export const MAX_PDF_BYTES = 5 * 1024 * 1024;
 const MAX_PAGES = 20;
-const PO_NUMBER = /\b(?:P\s*\.?\s*O\s*\.?\s*(?:number|no\.?|#)|(?:purchase\s+)?order\s+(?:number|no\.?|#))\s*[:#]?\s*([\p{L}\p{N}][\p{L}\p{N}./_-]{0,79})/iu;
-const DATE = /\b(?:(?:P\s*\.?\s*O\s*\.?|order|purchase\s+order)\s+)?date\s*[:#]?\s*(\d{4}-\d{2}-\d{2}|\d{1,2}[-/.]\d{1,2}[-/.]\d{4}|\d{1,2}\s+[a-z]{3,9}\s+\d{4})\b/i;
+const PO_NUMBER_LABEL = /\b(?:P\s*\.?\s*O\s*\.?\s*(?:number\b|no\b\.?|#)|(?:purchase\s+)?order\s+(?:number\b|no\b\.?|#))/i;
+const PO_DATE_LABEL = /\b(?:P\s*\.?\s*O\s*\.?|(?:purchase\s+)?order)\s+date\b/i;
+const STANDALONE_DATE_LABEL = /^date\b/i;
+const NEXT_HEADER_FIELD = /(?:^|\s)(?:(?:P\s*\.?\s*O\s*\.?|(?:purchase\s+)?order)\s+date\b|(?:date|vendor(?:\s+name)?|supplier(?:\s+name)?|delivery(?:\s+date)?|payment)\s*[:#])/i;
+const PO_NUMBER_VALUE = /^[\p{L}\p{N}][\p{L}\p{N}./_-]{0,79}(?=$|[\s,;])/u;
+const DATE_VALUE = /^(?:\d{4}-\d{2}-\d{2}|\d{1,2}[-/.]\d{1,2}[-/.]\d{4}|\d{1,2}\s+[a-z]{3,9}\s+\d{4})\b/i;
 const VENDOR = /^(?:vendor(?:\s+name)?|supplier(?:\s+name)?)\s*:?\s*(.+)$/i;
 const TOTAL_LABEL = /\b(?:P\s*\.?\s*O\s*\.?\s*total|grand\s+total|order\s+total)\s*:?\s*([\s\S]*)$/i;
 const MONEY = "(?:(?:₹|INR|Rs\\.?)\\s*)?\\d[\\d,]*(?:\\.\\d{1,2})?";
@@ -44,6 +48,17 @@ function groupLines(items) {
 
 function firstMatch(lines, expression) {
   return lines.map(line => expression.exec(line.text)).find(Boolean)?.[1] ?? "";
+}
+
+function labeledValue(lines, label, readValue) {
+  for (const { text } of lines) {
+    const match = label.exec(text);
+    if (!match) continue;
+    const tail = text.slice(match.index + match[0].length).replace(/^\s*[:#]?\s*/, "");
+    const value = readValue(tail);
+    if (value) return value;
+  }
+  return "";
 }
 
 function readTable(pages) {
@@ -120,8 +135,10 @@ export async function extractPdf(bytes) {
     const text = lines.map(line => line.text).join("\n");
     const nonspace = text.replace(/\s/g, "");
     const readableCharacters = nonspace.match(/[\p{L}\p{N}.,:/#₹&()_-]/gu)?.length ?? 0;
-    const po_number = firstMatch(lines, PO_NUMBER);
-    const po_date = firstMatch(lines, DATE);
+    const po_number = labeledValue(lines, PO_NUMBER_LABEL, tail =>
+      PO_NUMBER_VALUE.exec(tail.split(NEXT_HEADER_FIELD, 1)[0])?.[0]);
+    const dateLabel = lines.some(line => PO_DATE_LABEL.test(line.text)) ? PO_DATE_LABEL : STANDALONE_DATE_LABEL;
+    const po_date = labeledValue(lines, dateLabel, tail => DATE_VALUE.exec(tail)?.[0]);
     const vendorMatch = firstMatch(lines, VENDOR);
     const vendor = vendorMatch.split(/\s{2,}|\s+(?=(?:delivery|payment|(?:po\s+)?date)\s*:)/i)[0]?.trim();
     const totalTail = firstMatch(lines, TOTAL_LABEL);

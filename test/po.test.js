@@ -54,6 +54,41 @@ test("reads an independently generated PO with alternative labels, currency and 
   assert.equal(validate(order).totals_match, true);
 });
 
+test("leaves a missing PO number blank when the next header field is on the same line", async () => {
+  const pdf = makePdf(undefined, { header: [
+    [60, 740, "PO Number :"],
+    [390, 740, "PO Date : 15-11-2026"],
+    [60, 690, "Supplier : Kaveri Packaging LLP"],
+  ] });
+  const result = await extractPdf(pdf);
+  assert.equal(result.method, "text_layer");
+  assert.equal(result.fields.po_number, "");
+  assert.equal(result.fields.po_date, "15-11-2026");
+  assert.match(result.warnings[0], /missing fields/);
+  assert.ok(validate(normalize(result.fields)).errors.po_number);
+});
+
+test("prefers a labeled PO date and never substitutes a delivery date", async () => {
+  const cases = [
+    { other: [[60, 715, "PO Date : 15-11-2026"]], expected: "2026-11-15" },
+    { other: [[60, 715, "Date : 15.11.2026"]], expected: "2026-11-15" },
+    { other: [], expected: null },
+  ];
+  for (const { other, expected } of cases) {
+    const pdf = makePdf(undefined, { header: [
+      [60, 755, "P.O. # : AUD-76"],
+      [60, 735, "Delivery Date : 30-11-2026"],
+      ...other,
+      [60, 690, "Supplier : Kaveri Packaging LLP"],
+    ] });
+    const result = await extractPdf(pdf);
+    const fields = normalize(result.fields);
+    assert.equal(fields.po_number, "AUD-76");
+    assert.equal(fields.po_date, expected);
+    assert.equal(Boolean(validate(fields).errors.po_date), expected === null);
+  }
+});
+
 test("all four supplied PDF samples", { skip: !process.env.PDF_SAMPLE_DIR }, async () => {
   const dir = process.env.PDF_SAMPLE_DIR;
   const paths = await readdir(dir, { recursive: true });
