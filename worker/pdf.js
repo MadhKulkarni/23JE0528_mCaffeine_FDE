@@ -63,9 +63,9 @@ function labeledValue(lines, label, readValue) {
 
 function readTable(pages) {
   const items = [];
+  let header = null;
   let skipped = false;
   for (const lines of pages) {
-    let header = null;
     let recent = null;
     for (const line of lines) {
       const { text } = line;
@@ -79,7 +79,8 @@ function readTable(pages) {
         continue;
       }
       if (!header) continue;
-      if (TOTAL_LABEL.test(text) || /^(?:sub.?total|terms\b|authori[sz]ed\b|page\s+\d)/i.test(text)) {
+      if (/^page\s+\d+\b/i.test(text)) continue;
+      if (TOTAL_LABEL.test(text) || /^(?:sub.?total|terms\b|authori[sz]ed\b)/i.test(text)) {
         header = recent = null;
         continue;
       }

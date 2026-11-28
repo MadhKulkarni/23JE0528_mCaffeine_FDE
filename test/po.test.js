@@ -89,6 +89,27 @@ test("prefers a labeled PO date and never substitutes a delivery date", async ()
   }
 });
 
+test("reads an unheaded continuation page even when an omitted line would fit the tolerance", async () => {
+  const pdf = makePdf(undefined, { total: "1,200.75", continuation: [
+    [60, 740, "PK-023"], [142, 740, "Small label"], [340, 740, "1"], [400, 740, "Rs. 0.75"], [500, 740, "Rs. 0.75"],
+  ] });
+  const result = await extractPdf(pdf);
+  const order = normalize(result.fields);
+  assert.deepEqual(order.line_items.map(item => item.sku), ["PK-022", "PK-023"]);
+  assert.equal(order.line_items[0].description, "Amber glass jar with custom label");
+  assert.equal(validate(order).calculated_total_paise, 120075);
+  assert.deepEqual(result.warnings, []);
+});
+
+test("flags an unreadable continuation row for manual review", async () => {
+  const pdf = makePdf(undefined, { total: "1,200.75", continuation: [
+    [60, 740, "PK-023"], [142, 740, "Small label"], [340, 740, "1"], [500, 740, "Rs. 0.75"],
+  ] });
+  const result = await extractPdf(pdf);
+  assert.deepEqual(result.fields.line_items.map(item => item.sku), ["PK-022"]);
+  assert.match(result.warnings.join(" "), /Some table text could not be read/);
+});
+
 test("all four supplied PDF samples", { skip: !process.env.PDF_SAMPLE_DIR }, async () => {
   const dir = process.env.PDF_SAMPLE_DIR;
   const paths = await readdir(dir, { recursive: true });
