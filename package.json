@@ -1,0 +1,25 @@
+{
+  "name": "pep-purchase-order-desk",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "dev": "node scripts/dev.mjs",
+    "setup": "node scripts/setup.mjs",
+    "test": "node --test test/*.test.js",
+    "pretest": "npm run build"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "unpdf": "^2.2.3"
+  },
+  "devDependencies": {
+    "esbuild": "^0.27.4",
+    "miniflare": "^5.20261127.0-beta",
+    "wrangler": "^4.169.0"
+  }
+}
